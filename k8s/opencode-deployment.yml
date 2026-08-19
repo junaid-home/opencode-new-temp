@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omai-opencode
+  namespace: omai
+  labels:
+    app: omai-opencode
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: omai-opencode
+  template:
+    metadata:
+      labels:
+        app: omai-opencode
+    spec:
+      containers:
+        - name: omai-opencode
+          image: jj123dev/omai-opencode:latest
+          ports:
+            - containerPort: 4096
+          env:
+            - name: NODE_ENV
+              value: development
+            - name: OPENCODE_HOST
+              value: "omai-app.omai.svc.cluster.local"
+            - name: OPENCODE_SERVER_PORT
+              value: "4096"
+            - name: OPENCODE_FRONTEND_PORT
+              value: "80"
+            - name: OPENCODE_SERVER_PROTOCOL
+              value: http
+            - name: OPENCODE_DOCKER
+              value: "1"
+            - name: OPENCODE_UI_UPSTREAM
+              value: "http://omai-app.omai.svc.cluster.local:80"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "1"
+          volumeMounts:
+            - name: omai-data
+              mountPath: /home/runner/.local/share/opencode
+            - name: omai-projects
+              mountPath: /home/runner/workspace/projects
+          readinessProbe:
+            httpGet:
+              path: /global/health
+              port: 4096
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /global/health
+              port: 4096
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: omai-data
+          persistentVolumeClaim:
+            claimName: omai-data
+        - name: omai-projects
+          persistentVolumeClaim:
+            claimName: omai-projects
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omai-opencode
+  namespace: omai
+  labels:
+    app: omai-opencode
+spec:
+  type: ClusterIP
+  selector:
+    app: omai-opencode
+  ports:
+    - port: 4096
+      targetPort: 4096
+      protocol: TCP
